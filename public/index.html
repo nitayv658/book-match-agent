@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Book Match Agent</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0f0f0f; --surface: #1a1a1a; --surface2: #242424;
+    --border: rgba(255,255,255,0.08); --border2: rgba(255,255,255,0.14);
+    --text: #f0ede8; --muted: #888; --accent: #c9a96e;
+    --accent-dim: rgba(201,169,110,0.12);
+    --danger-bg: rgba(220,60,60,0.12); --danger: #e07070;
+    --success: #6fcf97; --radius: 10px; --radius-sm: 6px;
+  }
+  body { background: var(--bg); color: var(--text); font-family: 'Georgia', serif; min-height: 100vh; display: flex; justify-content: center; padding: 3rem 1.5rem 5rem; }
+  .container { max-width: 740px; width: 100%; }
+
+  header { margin-bottom: 3rem; }
+  header h1 { font-size: 28px; font-weight: normal; color: var(--text); margin-bottom: 8px; }
+  header p { font-size: 15px; color: var(--muted); font-family: system-ui, sans-serif; line-height: 1.6; }
+
+  .input-row { display: flex; gap: 10px; margin-bottom: 1.5rem; flex-wrap: wrap; }
+  .input-group { flex: 1; min-width: 160px; }
+  .input-group label { font-size: 11px; font-family: system-ui, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); display: block; margin-bottom: 8px; }
+  .input-group input { width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 14px; color: var(--text); font-family: 'Georgia', serif; font-size: 15px; outline: none; transition: border-color 0.15s; }
+  .input-group input:focus { border-color: var(--accent); }
+  .input-group input::placeholder { color: var(--muted); }
+
+  .find-btn { align-self: flex-end; background: var(--accent); color: #1a1200; border: none; border-radius: var(--radius-sm); padding: 0 24px; height: 42px; font-family: system-ui, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: opacity 0.15s; }
+  .find-btn:hover { opacity: 0.88; }
+  .find-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  .agent-log { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; margin-bottom: 1.5rem; display: none; }
+  .agent-log.visible { display: block; }
+  .log-title { font-size: 11px; font-family: system-ui, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 12px; }
+  .log-step { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 8px; color: var(--muted); font-family: system-ui, sans-serif; font-size: 13px; }
+  .log-step.active { color: var(--accent); }
+  .log-step.done { color: var(--success); }
+  .log-step.error { color: var(--danger); }
+  .log-icon { flex-shrink: 0; width: 16px; text-align: center; }
+  .log-text { line-height: 1.5; }
+  .spinner-sm { display: inline-block; width: 11px; height: 11px; border: 1.5px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .results-header { margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border); font-size: 14px; color: var(--muted); font-family: system-ui, sans-serif; }
+  .results-header strong { color: var(--accent); font-weight: normal; font-style: italic; }
+
+  .book-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.5rem; margin-bottom: 1.25rem; transition: border-color 0.2s; }
+  .book-card:hover { border-color: var(--border2); }
+  .book-header { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 1.25rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--border); }
+  .book-num { width: 32px; height: 32px; border-radius: 50%; background: var(--accent-dim); border: 1px solid rgba(201,169,110,0.25); display: flex; align-items: center; justify-content: center; font-size: 13px; color: var(--accent); font-family: system-ui, sans-serif; font-weight: 600; flex-shrink: 0; margin-top: 2px; }
+  .book-title { font-size: 19px; font-weight: normal; color: var(--text); margin-bottom: 4px; }
+  .book-author { font-size: 14px; color: var(--muted); font-family: system-ui, sans-serif; margin-bottom: 6px; }
+  .book-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .tag { font-size: 11px; font-family: system-ui, sans-serif; background: var(--surface2); border: 1px solid var(--border); border-radius: 4px; padding: 2px 8px; color: var(--muted); }
+  .tag.verified { border-color: rgba(111,207,151,0.3); color: var(--success); background: rgba(60,180,100,0.08); }
+
+  .profile-grid { display: grid; gap: 10px; }
+  .profile-section { background: var(--surface2); border-radius: var(--radius-sm); padding: 12px 16px; }
+  .profile-section-title { font-size: 10px; font-family: system-ui, sans-serif; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent); margin-bottom: 8px; }
+  .profile-section p { font-size: 14px; color: #c8c4bc; line-height: 1.75; font-family: system-ui, sans-serif; }
+
+  .more-btn { width: 100%; margin-top: 1rem; background: transparent; border: 1px solid var(--border2); border-radius: var(--radius-sm); padding: 12px; color: var(--muted); font-family: system-ui, sans-serif; font-size: 14px; cursor: pointer; transition: color 0.15s, border-color 0.15s; }
+  .more-btn:hover { color: var(--text); border-color: var(--accent); }
+  .divider { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+  .error-box { background: var(--danger-bg); border: 1px solid rgba(220,100,100,0.2); border-radius: var(--radius-sm); padding: 1rem 1.25rem; color: var(--danger); font-family: system-ui, sans-serif; font-size: 14px; line-height: 1.6; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>📚 Book match agent</h1>
+    <p>Enter a book you loved. The agent analyzes it, searches the web for similar titles, and profiles each recommendation using an expert literary critic prompt.</p>
+  </header>
+
+  <div class="input-row">
+    <div class="input-group">
+      <label for="book-title">Book title</label>
+      <input type="text" id="book-title" placeholder="e.g. Dune" />
+    </div>
+    <div class="input-group">
+      <label for="book-author">Author</label>
+      <input type="text" id="book-author" placeholder="e.g. Frank Herbert" />
+    </div>
+    <button class="find-btn" id="find-btn" onclick="runAgent()">Run agent</button>
+  </div>
+
+  <div class="agent-log" id="agent-log">
+    <div class="log-title">🤖 Agent reasoning</div>
+    <div id="log-steps"></div>
+  </div>
+
+  <div id="results"></div>
+</div>
+
+<script>
+  const sectionIcons  = { vibe: '🌊', comparisons: '🎬', structure: '🔧', environment: '🌿' };
+  const sectionLabels = { vibe: 'Vibe & pacing', comparisons: 'Comparisons & touchstones', structure: 'Structural mechanics', environment: 'Best environment' };
+
+  let lastTitle = '', lastAuthor = '', allResults = [];
+
+  function addLogStep(text, state = 'active') {
+    const icon = state === 'done' ? '✓' : state === 'error' ? '✗' : '<span class="spinner-sm"></span>';
+    const div = document.createElement('div');
+    div.className = `log-step ${state}`;
+    div.innerHTML = `<span class="log-icon">${icon}</span><span class="log-text">${text}</span>`;
+    document.getElementById('log-steps').appendChild(div);
+    return div;
+  }
+
+  function renderBooks(books, startNum) {
+    const area = document.getElementById('results');
+    books.forEach((book, i) => {
+      const card = document.createElement('div');
+      card.className = 'book-card';
+      card.innerHTML = `
+        <div class="book-header">
+          <div class="book-num">${startNum + i}</div>
+          <div style="flex:1">
+            <div class="book-title">${book.title}</div>
+            <div class="book-author">${book.author}</div>
+            <div class="book-tags">
+              <span class="tag verified">✓ web-verified</span>
+              <span class="tag">expert profiled</span>
+            </div>
+          </div>
+        </div>
+        <div class="profile-grid">
+          ${['vibe','comparisons','structure','environment'].map(k => `
+            <div class="profile-section">
+              <div class="profile-section-title">${sectionIcons[k]} ${sectionLabels[k]}</div>
+              <p>${book.profile?.[k] || '—'}</p>
+            </div>`).join('')}
+        </div>`;
+      area.appendChild(card);
+    });
+
+    const moreBtn = document.createElement('button');
+    moreBtn.className = 'more-btn';
+    moreBtn.textContent = '+ Get 3 more recommendations';
+    moreBtn.onclick = runMore;
+    area.appendChild(moreBtn);
+  }
+
+  function runAgent(isMore = false) {
+    const title  = document.getElementById('book-title').value.trim();
+    const author = document.getElementById('book-author').value.trim();
+    const area   = document.getElementById('results');
+    const logEl  = document.getElementById('agent-log');
+    const logSteps = document.getElementById('log-steps');
+    const btn    = document.getElementById('find-btn');
+
+    if (!title) { area.innerHTML = '<div class="error-box">Please enter a book title.</div>'; return; }
+
+    if (!isMore) {
+      lastTitle = title; lastAuthor = author; allResults = [];
+      area.innerHTML = '';
+      logSteps.innerHTML = '';
+    } else {
+      area.querySelector('.more-btn')?.remove();
+      const hr = document.createElement('hr'); hr.className = 'divider'; area.appendChild(hr);
+      logSteps.innerHTML = '';
+    }
+
+    logEl.classList.add('visible');
+    btn.disabled = true;
+
+    const exclude = allResults.map(b => b.title);
+    const es = new EventSource(`/recommend?title=${encodeURIComponent(lastTitle)}&author=${encodeURIComponent(lastAuthor)}&exclude=${encodeURIComponent(JSON.stringify(exclude))}`);
+
+    es.addEventListener('log', e => {
+      const { state, text } = JSON.parse(e.data);
+      if (state === 'done') {
+        document.querySelectorAll('#log-steps .log-step.active').forEach(el => {
+          el.className = 'log-step done';
+          el.querySelector('.log-icon').innerHTML = '✓';
+        });
+        addLogStep(text, 'done');
+      } else if (state === 'error') {
+        addLogStep(text, 'error');
+      } else {
+        addLogStep(text, 'active');
+      }
+    });
+
+    es.addEventListener('result', e => {
+      const { books, inputTitle, inputAuthor } = JSON.parse(e.data);
+      if (!isMore) {
+        const header = document.createElement('div');
+        header.className = 'results-header';
+        header.innerHTML = `Because you liked <strong>${inputTitle}</strong>${inputAuthor ? ' · ' + inputAuthor : ''}`;
+        area.appendChild(header);
+      }
+      const startNum = allResults.length + 1;
+      allResults = [...allResults, ...books];
+      renderBooks(books, startNum);
+    });
+
+    es.addEventListener('error', e => {
+      try {
+        const { message } = JSON.parse(e.data);
+        area.innerHTML += `<div class="error-box">Error: ${message}</div>`;
+      } catch (_) {}
+    });
+
+    es.addEventListener('done', () => {
+      es.close();
+      btn.disabled = false;
+    });
+
+    es.onerror = () => {
+      es.close();
+      btn.disabled = false;
+    };
+  }
+
+  function runMore() { runAgent(true); }
+
+  document.addEventListener('keydown', e => { if (e.key === 'Enter') runAgent(false); });
+</script>
+</body>
+</html>
